@@ -11,7 +11,7 @@ Projeto final de ENGG64 - Visão Computacional. A partir de vídeos 4K de uma c�
 ## Dependências
 
 - Python 3 (testado com 3.13 e 3.14), sem GPU.
-- Bibliotecas em `requirements.txt`: `numpy`, `opencv-python`, `pandas`, `matplotlib`, `scipy` (limite superior da taxa e, depois, o `.mat`) e `pytest`.
+- Bibliotecas em `requirements.txt`: `numpy`, `opencv-python`, `pandas`, `matplotlib`, `scipy` (limite superior da taxa e o `.mat`) e `pytest`.
 
 ```bash
 python -m venv .venv
@@ -30,11 +30,11 @@ Todos os comandos partem da raiz do projeto, com o `.venv` ativado.
 2. Rode o pipeline em cada vídeo:
 
 ```bash
-python src/main.py data/video1.MP4 --H data/H.txt
-python src/main.py data/video2.MP4 --H data/H.txt
+python src/main.py data/video1.MP4 --H data/H.txt --sobreposicao
+python src/main.py data/video2.MP4 --H data/H.txt --sobreposicao
 ```
 
-  Use o nome do arquivo exatamente como está em `data/` (extensão `.MP4` maiúscula). Opções: `--max-quadros N` processa só os N primeiros quadros (teste rápido); `--psi-inicial` (rad) fixa a frente do robô no 1º quadro, que, sem ele, sai do sentido do movimento.
+  Use o nome do arquivo exatamente como está em `data/` (extensão `.MP4` maiúscula). Opções: `--max-quadros N` processa só os N primeiros quadros (teste rápido); `--psi-inicial` (rad) fixa a frente do robô no 1º quadro, que, sem ele, sai do sentido do movimento. `--sobreposicao` grava também o vídeo com sobreposição (lê o vídeo uma 2ª vez); sem ela, saem só o CSV, o `.mat` e os tempos.
 
 3. Métricas e figuras dos dois vídeos:
 
@@ -51,7 +51,9 @@ Em `results/`, para cada vídeo:
 - `<video>_pose.csv`: pose por quadro, com as colunas
   `video,k,t_s,valido,uc_px,vc_px,thetaI_rad,XW_mm,YW_mm,psi_rad`.
   `k` é o índice do quadro (a partir de 0) e `t_s` o tempo em segundos. `uc_px, vc_px` estão na resolução original (3840 × 2160), com origem no canto superior esquerdo. `XW_mm, YW_mm` em mm e ângulos em rad. Quadro sem marcador tem `valido = 0` e as colunas de pose vazias.
+- `<video>_pose.mat`: o mesmo CSV para o MATLAB (`r = load('results/video1_pose.mat')`), uma variável por coluna (vetores N×1, NaN nos quadros inválidos), mais `H` e `fps`.
 - `<video>_tempos.csv`: tempo de processamento por quadro (`k,tempo_s`).
+- `<video>_sobreposicao.mp4` (com `--sobreposicao`): o vídeo em 1920 × 1080 com o contorno, a elipse, os eixos e o centroide do marcador, uma seta verde na frente do robô (ψ) e o caminho já percorrido; embaixo, t, (X_W, Y_W) e ψ. Para um arquivo menor, `--largura-video 1280`.
 - `metricas.csv` e `figuras/`: tabela e gráficos do relatório.
 
 ## Estrutura

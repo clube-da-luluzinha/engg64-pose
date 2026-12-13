@@ -70,3 +70,27 @@ def carregar(caminho: str) -> pd.DataFrame:
     df = pd.read_csv(caminho, sep=CSV_SEPARADOR, encoding=CSV_ENCODING)
     validar(df)
     return df
+
+
+def caminho_mat(caminho_csv_pose: str) -> str:
+    """O .mat fica ao lado do CSV de pose, com o mesmo nome: video1_pose.csv -> video1_pose.mat."""
+    return os.path.splitext(caminho_csv_pose)[0] + ".mat"
+
+
+def salvar_mat(df: pd.DataFrame, caminho: str, **extras) -> None:
+    """Grava o CSV de pose também em .mat (MATLAB), para a entrega.
+
+    Cada coluna numérica do contrato vira um vetor coluna N×1 com o mesmo nome
+    (k, t_s, valido, uc_px, vc_px, thetaI_rad, XW_mm, YW_mm, psi_rad), com NaN
+    nos quadros inválidos, como no CSV; `video` vira um texto só. `extras`
+    entram como estão (ex.: H = H_L, fps = fps medido). Mesmas unidades do CSV:
+    px em 3840×2160, mm e rad.
+    No MATLAB: r = load('video1_pose.mat'); plot(r.YW_mm, r.XW_mm).
+    """
+    from scipy.io import savemat   # só aqui: o resto do módulo não precisa do scipy
+    validar(df)
+    dados = {c: df[c].to_numpy(dtype=float) for c in COLUNAS_CSV if c != "video"}
+    dados["video"] = str(df["video"].iloc[0]) if len(df) else ""
+    dados.update(extras)
+    os.makedirs(os.path.dirname(caminho) or ".", exist_ok=True)
+    savemat(caminho, dados, oned_as="column", do_compression=True)

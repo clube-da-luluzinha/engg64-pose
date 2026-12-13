@@ -13,9 +13,13 @@ mesma convenção de centro de pixel de convencoes.para_original().
 
 from __future__ import annotations
 
+import os
+
 import cv2
 import numpy as np
 
+import segmentacao
+from convencoes import ESCALA, para_reduzida
 from pose import ElipseEquivalente, elipse_equivalente
 
 # Cores em BGR (as mesmas do ED9: contorno amarelo, elipse magenta,
@@ -148,5 +152,133 @@ def _escrever(img, linhas, fonte, esp, aviso=False):
     for i, txt in enumerate(linhas):
         cor = COR_AVISO if aviso and i == len(linhas) - 1 else COR_TEXTO
         org = (int(10 * fonte / 0.6), y + i * passo)
+        cv2.putText(img, txt, org, cv2.FONT_HERSHEY_SIMPLEX, fonte, (0, 0, 0), esp + 2, cv2.LINE_AA)
+        cv2.putText(img, txt, org, cv2.FONT_HERSHEY_SIMPLEX, fonte, cor, esp, cv2.LINE_AA)
+
+
+# --- Vídeos com sobreposição da entrega -----------------------------------------
+#
+# O main.py grava o vídeo numa 2ª leitura do vídeo de entrada, depois do CSV:
+# a frente do robô (ψ) só fica decidida depois do laço (pose.frente_por_trecho),
+# e a seta tem de mostrar o ψ final. Da 1ª leitura vem só o recorte do
+# marcador de cada quadro (recortar()), para não refazer a segmentação.
+
+COR_FRENTE = (0, 220, 0)        # seta da frente do robô (ψ), verde
+COR_TRILHA = (255, 255, 255)    # caminho já percorrido pelo centroide
+COMPRIMENTO_SETA_MM = 250.0     # seta da frente, no piso (~1/4 do robô a mais que o marcador)
+FOURCC_VIDEO = "mp4v"           # MPEG-4 Parte 2: o OpenCV grava sem codec extra no Windows/Linux/Colab
+
+
+def recortar(marcador: np.ndarray | None):
+    """Guarda só a caixa do marcador (máscara do quadro reduzido): (u0, v0, recorte) ou None."""
+    if marcador is None or not np.any(marcador):
+        return None
+    vs, us = np.nonzero(marcador)
+    u0, v0 = int(us.min()), int(vs.min())
+    return u0, v0, np.ascontiguousarray(marcador[v0:vs.max() + 1, u0:us.max() + 1] != 0)
+
+
+def mascara_do_recorte(recorte, forma: tuple[int, int]) -> np.ndarray | None:
+    """Máscara uint8 do tamanho `forma` (alt., larg.) com o recorte de recortar() no lugar."""
+    if recorte is None:
+        return None
+    u0, v0, r = recorte
+    mascara = np.zeros(forma, np.uint8)
+    mascara[v0:v0 + r.shape[0], u0:u0 + r.shape[1]][r] = 255
+    return mascara
+
+
+def desenhar_quadro_video(reduzido: np.ndarray, recorte, linha: dict, H: np.ndarray,
+                          trilha: list[list[tuple[float, float]]], motivo: str | None = None) -> np.ndarray:
+    """Um quadro do vídeo da entrega, no tamanho do quadro reduzido.
+
+    Por cima do desenhar_overlay() (contorno, elipse, eixos, centroide e o
+    texto da pose na imagem): o caminho já percorrido pelo centroide
+    (`trilha`, trechos de pontos no quadro reduzido), uma seta verde com a
+    frente do robô (ψ final, levado para a imagem pela H_L) e, embaixo, t,
+    (XW, YW) e ψ, ou o motivo de o quadro ser inválido.
+    linha: uma linha do CSV de pose (dict ou pandas.Series).
+    """
+    mascara = mascara_do_recorte(recorte, reduzido.shape[:2])
+    valido = bool(linha["valido"]) and mascara is not None
+    pose_txt = (linha["uc_px"], linha["vc_px"], linha["thetaI_rad"]) if valido else None
+    saida = desenhar_overlay(reduzido, mascara if valido else None, pose=pose_txt, k=int(linha["k"]))
+    larg = saida.shape[1]
+    esp = max(1, round(2 * larg / LARGURA_REF))
+    fonte = 0.6 * larg / LARGURA_REF
+
+    pts = [np.round(np.array(t) * _F).astype(np.int32) for t in trilha if len(t) > 1]
+    if pts:
+        cv2.polylines(saida, pts, False, COR_TRILHA, max(1, esp // 2), cv2.LINE_AA, _SHIFT)
+
+    if valido:
+        X, Y, psi = linha["XW_mm"], linha["YW_mm"], linha["psi_rad"]
+        p = H @ np.array([X + COMPRIMENTO_SETA_MM * np.cos(psi), Y + COMPRIMENTO_SETA_MM * np.sin(psi), 1.0])
+        u0, v0 = para_reduzida(linha["uc_px"], linha["vc_px"])
+        u1, v1 = para_reduzida(p[0] / p[2], p[1] / p[2])
+        cv2.arrowedLine(saida, _pt(float(u0), float(v0)), _pt(float(u1), float(v1)), COR_FRENTE,
+                        esp, cv2.LINE_AA, _SHIFT, 0.25)
+        texto = [f"t = {linha['t_s']:.2f} s",
+                 f"XW, YW = ({X:.0f}, {Y:.0f}) mm",
+                 f"psi = {np.degrees(psi):+.1f} graus (seta verde = frente)"]
+    else:
+        texto = [f"t = {linha['t_s']:.2f} s", f"quadro invalido: {motivo or 'sem marcador'}"]
+    _escrever_embaixo(saida, texto, fonte, esp, aviso=not valido)
+    return saida
+
+
+def gravar_video(caminho_video: str, df, recortes: list, H: np.ndarray, destino: str,
+                 motivos: list | None = None, largura: int | None = None) -> int:
+    """Lê o vídeo de novo e grava o vídeo com sobreposição (desenhar_quadro_video).
+
+    df: o CSV de pose já final; recortes[k]: recortar() do marcador do quadro k
+    (None se inválido); motivos[k]: motivo da rejeição, para o texto. O vídeo
+    sai no fps medido (t_s) e na resolução do quadro reduzido, ou com
+    `largura` px de largura (a altura acompanha). Devolve quantos quadros gravou.
+    """
+    linhas = df.to_dict("records")
+    n = len(linhas)
+    fps = (n - 1) / linhas[-1]["t_s"] if n > 1 and linhas[-1]["t_s"] > 0 else 30.0
+    cap = cv2.VideoCapture(caminho_video)
+    if not cap.isOpened():
+        raise FileNotFoundError(caminho_video)
+    os.makedirs(os.path.dirname(destino) or ".", exist_ok=True)
+    escritor, trilha, gravados = None, [[]], 0
+    try:
+        for k, linha in enumerate(linhas):
+            ok, quadro = cap.read()
+            if not ok:
+                break
+            reduzido = segmentacao.reduzir(quadro, ESCALA)
+            if linha["valido"]:
+                trilha[-1].append(tuple(float(x) for x in para_reduzida(linha["uc_px"], linha["vc_px"])))
+            elif trilha[-1]:
+                trilha.append([])
+            img = desenhar_quadro_video(reduzido, recortes[k], linha, H, trilha,
+                                        motivos[k] if motivos else None)
+            if largura and largura != img.shape[1]:
+                img = cv2.resize(img, (largura, round(img.shape[0] * largura / img.shape[1])),
+                                 interpolation=cv2.INTER_AREA)
+            if escritor is None:
+                escritor = cv2.VideoWriter(destino, cv2.VideoWriter_fourcc(*FOURCC_VIDEO), fps,
+                                           (img.shape[1], img.shape[0]))
+                if not escritor.isOpened():
+                    raise RuntimeError(f"não consegui abrir {destino} para escrita ({FOURCC_VIDEO})")
+            escritor.write(img)
+            gravados += 1
+    finally:
+        cap.release()
+        if escritor is not None:
+            escritor.release()
+    return gravados
+
+
+def _escrever_embaixo(img, linhas, fonte, esp, aviso=False):
+    """Como _escrever(), mas no canto inferior esquerdo."""
+    passo = int(26 * fonte / 0.6)
+    y0 = img.shape[0] - int(12 * fonte / 0.6) - passo * (len(linhas) - 1)
+    for i, txt in enumerate(linhas):
+        cor = COR_AVISO if aviso and i == len(linhas) - 1 else COR_TEXTO
+        org = (int(10 * fonte / 0.6), y0 + i * passo)
         cv2.putText(img, txt, org, cv2.FONT_HERSHEY_SIMPLEX, fonte, (0, 0, 0), esp + 2, cv2.LINE_AA)
         cv2.putText(img, txt, org, cv2.FONT_HERSHEY_SIMPLEX, fonte, cor, esp, cv2.LINE_AA)
