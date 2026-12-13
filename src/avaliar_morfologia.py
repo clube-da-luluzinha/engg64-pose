@@ -11,7 +11,7 @@ aberturas de vários tamanhos e a limpar() do pipeline) e mede:
       na máscara).
 Também registra a forma de todos os componentes da máscara sem limpeza
 (área, ρ, solidez, retangularidade, distância ao marcador), que é o que a
-selecionar_marcador() vai usar.
+selecionar_marcador() usa.
 
 Uso:
     python src/avaliar_morfologia.py                      # todos os vídeos de data/, todos os quadros
@@ -88,7 +88,12 @@ def buracos(componente: np.ndarray) -> int:
     return int(np.count_nonzero(cheio & (componente == 0)))
 
 
-def _pose_mundo(mascara: np.ndarray, H: np.ndarray):
+def centroide_mundo(mascara: np.ndarray, H: np.ndarray) -> tuple[float, float, float]:
+    """(XW, YW) do centroide em mm, pela H_L, e θI em rad de uma máscara do quadro reduzido.
+
+    Atalho de pose.pose_imagem() + pose.imagem_para_mundo() para comparar
+    máscaras (aqui e no analisar_falhas.py); o ψ não interessa nessas medições.
+    """
     uc, vc, theta = pose.pose_imagem(mascara, ESCALA)
     X, Y = pose.imagem_para_mundo(uc, vc, H)
     return float(np.ravel(X)[0]), float(np.ravel(Y)[0]), theta
@@ -101,7 +106,7 @@ def avaliar_quadro(video: str, k: int, quadro: np.ndarray, H: np.ndarray):
         return [], []
     marcador = comps[0]
     ref = (rotulos == marcador.rotulo).astype(np.uint8) * 255
-    Xr, Yr, thr = _pose_mundo(ref, H)
+    Xr, Yr, thr = centroide_mundo(ref, H)
 
     linhas_c = [{
         "video": video, "k": k, "marcador": c is marcador, "area_px": c.area_px,
@@ -126,7 +131,7 @@ def avaliar_quadro(video: str, k: int, quadro: np.ndarray, H: np.ndarray):
         sobre[0] = 0
         j = int(np.argmax(sobre))
         marcador_limpo = (rot == j).astype(np.uint8) * 255
-        X, Y, th = _pose_mundo(marcador_limpo, H)
+        X, Y, th = centroide_mundo(marcador_limpo, H)
         dth = np.degrees(abs(th - thr)) % 180
         outros = [int(stats[i, cv2.CC_STAT_AREA]) for i in range(1, n) if i != j]
         linhas_l.append({

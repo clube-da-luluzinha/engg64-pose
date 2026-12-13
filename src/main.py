@@ -1,9 +1,28 @@
 """Pipeline completo: vídeo -> CSV de pose por quadro.
 
 Uso:
-    python src/main.py data/video1.MP4 --H data/H.txt [--max-quadros 300]
+    python src/main.py data/video1.MP4 --H data/H.txt [--max-quadros 300] [--psi-inicial RAD]
 
-Integração: Clara (com Júlia). Marco 1 em 01/12.
+Para cada quadro do vídeo (3840×2160), na ordem do enunciado:
+    1. reduz o quadro por ESCALA = 0,5         segmentacao.reduzir()
+    2. segmenta o vermelho, r − max(g, b) > 85  segmentacao.segmentar()
+       e limpa a máscara (abertura, fechamento  segmentacao.limpar_e_listar()
+       e componentes pequenos)
+    3. escolhe o marcador e rejeita a cruz      segmentacao.selecionar_marcador()
+       do piso; sem marcador, o quadro fica
+       inválido e o motivo é contado
+    4. centroide e θI pelos momentos            pose.pose_imagem()
+    5. (XW, YW) e ψ pela H_L⁻¹                  pose.pose_mundo()
+       e ψ coerente com o quadro anterior       pose.resolver_ambiguidade()
+Depois do laço, decide a frente do robô em cada trecho de quadros válidos
+pelo sentido do movimento (pose.frente_por_trecho()) e calcula t_s com o fps
+medido pelos timestamps (convencoes.fps_medido()).
+
+Saídas, em results/:
+    <video>_pose.csv     uma linha por quadro, formato de convencoes.COLUNAS_CSV
+    <video>_tempos.csv   tempo de processamento por quadro (s), sem a decodificação
+No terminal: a fonte da frente de cada trecho, os motivos dos quadros
+inválidos e o resumo (quadros, % válidos, ms/quadro).
 """
 
 from __future__ import annotations
@@ -25,6 +44,17 @@ from convencoes import ESCALA, caminho_csv, fps_medido
 
 def processar(caminho_video: str, H: np.ndarray, max_quadros: int | None = None,
               psi_inicial: float | None = None):
+    """Roda o pipeline em um vídeo e grava o CSV de pose e o de tempos.
+
+    Entrada: caminho do vídeo (3840×2160); H = H_L (mundo em mm -> imagem
+    original em px, Eq. 2); max_quadros, para processar só os primeiros N
+    (None = todos); psi_inicial, a frente do robô no 1º quadro em rad (None =
+    decidida pelo movimento).
+    Saída: DataFrame com o CSV gravado em results/<video>_pose.csv, onde
+    <video> é o nome do arquivo sem extensão.
+    Levanta FileNotFoundError se o vídeo não abrir e ValueError (da
+    reduzir()) se um quadro não for 3840×2160.
+    """
     video = os.path.splitext(os.path.basename(caminho_video))[0]
     cap = cv2.VideoCapture(caminho_video)
     if not cap.isOpened():
@@ -81,7 +111,7 @@ def processar(caminho_video: str, H: np.ndarray, max_quadros: int | None = None,
     # do movimento: o robô nunca anda de ré nos vídeos. Com --psi-inicial, o
     # 1º trecho fica com a frente dada à mão e os seguintes vão pelo movimento,
     # porque na lacuna o robô pode ter girado e a continuidade não vale mais.
-    col = {c: np.array([l[c] for l in linhas], dtype=float) for c in ("k", "XW_mm", "YW_mm", "psi_rad")}
+    col = {c: np.array([linha[c] for linha in linhas], dtype=float) for c in ("k", "XW_mm", "YW_mm", "psi_rad")}
     psi_novo, trechos = pose.frente_por_trecho(col["k"], col["XW_mm"], col["YW_mm"], col["psi_rad"],
                                                psi_inicial_dado=psi_inicial is not None)
     for linha, p in zip(linhas, psi_novo):
@@ -101,8 +131,7 @@ def processar(caminho_video: str, H: np.ndarray, max_quadros: int | None = None,
     df = io_csv.salvar(linhas, caminho_csv(video))
     # tempo de processamento por quadro (sem a decodificação do vídeo), ao lado
     # do CSV: o formato do CSV de pose é o do enunciado e não ganha coluna
-    avaliacao.salvar_tempos(tempos, os.path.join(os.path.dirname(caminho_csv(video)), f"{video}_tempos.csv"),
-                            k=[l["k"] for l in linhas])
+    avaliacao.salvar_tempos(tempos, avaliacao.caminho_tempos(video), k=[linha["k"] for linha in linhas])
     print(f"{video}: {len(df)} quadros, {df['valido'].mean():.1%} válidos, "
           f"{1000 * np.mean(tempos):.1f} ms/quadro -> {caminho_csv(video)}")
     return df
@@ -119,19 +148,18 @@ def resumo_trechos(trechos: list[dict]) -> str:
     """Uma linha para o log e o relatório, ex.: "1 trecho (movimento: 1)"."""
     if not trechos:
         return "nenhum trecho válido"
-    fontes = {}
-    for t in trechos:
-        fontes[t["fonte"]] = fontes.get(t["fonte"], 0) + 1
+    fontes = Counter(t["fonte"] for t in trechos)   # na ordem em que aparecem
     partes = ", ".join(f"{f}: {n}" for f, n in fontes.items())
     return f"{len(trechos)} trecho{'s' if len(trechos) > 1 else ''} ({partes})"
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("video")
+    ap = argparse.ArgumentParser(description="Pipeline completo: vídeo -> results/<video>_pose.csv")
+    ap.add_argument("video", help="vídeo 3840×2160, ex.: data/video1.MP4")
     ap.add_argument("--H", default="data/H.txt", help="matriz 3×3 mundo(mm) -> imagem(px)")
-    ap.add_argument("--max-quadros", type=int, default=None)
+    ap.add_argument("--max-quadros", type=int, default=None, help="processa só os N primeiros quadros")
     ap.add_argument("--psi-inicial", type=float, default=None,
-                    help="frente do robô no 1º quadro (rad), vale para o 1º trecho; sem ele, e nos trechos depois de lacunas longas, a frente sai do sentido do movimento")
+                    help="frente do robô no 1º quadro (rad), vale para o 1º trecho; sem ele, e nos "
+                         "trechos depois de lacunas longas, a frente sai do sentido do movimento")
     a = ap.parse_args()
     processar(a.video, np.loadtxt(a.H), a.max_quadros, a.psi_inicial)

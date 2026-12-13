@@ -16,9 +16,10 @@ Uso:
     python src/escolher_escala.py --metodo hsv          # mede com a alternativa em HSV
 
 O marcador é o maior componente conexo da máscara de segmentacao.segmentar()
-(o método escolhido em --metodo). A seleção do marcador do pipeline ainda não
-existe; o maior componente basta aqui porque o marcador é o maior componente
-vermelho em todos os quadros conferidos.
+(o método escolhido em --metodo), sem a limpar() e a selecionar_marcador()
+do pipeline: a medição foi feita antes delas existirem, e o maior componente
+basta aqui porque o marcador é o maior componente vermelho em todos os
+quadros conferidos.
 
 A referência também vem dessa segmentação, então os desvios medem só o efeito
 da redução, não o erro absoluto da pose.
@@ -74,10 +75,7 @@ def mascara_marcador(quadro_bgr: np.ndarray, metodo: str = segmentacao.METODO_SE
 
 def eixo_menor(mascara: np.ndarray) -> float:
     """Eixo menor (comprimento total, px) da elipse equivalente: 4·√(λ2 / m00)."""
-    m = cv2.moments(mascara, binaryImage=True)
-    mu20, mu02, mu11 = m["mu20"], m["mu02"], m["mu11"]
-    lambda2 = 0.5 * (mu20 + mu02) - 0.5 * np.sqrt(4 * mu11 ** 2 + (mu20 - mu02) ** 2)
-    return float(4 * np.sqrt(max(lambda2, 0.0) / m["m00"]))
+    return 2 * pose.elipse_equivalente(mascara).b    # b é o semi-eixo
 
 
 def medir_quadro(quadro: np.ndarray, escala: float,

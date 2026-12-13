@@ -70,7 +70,7 @@ def test_borda_aceita_antes_de_encostar_e_desconta_o_deslocamento(mascara_e_marc
     perto, dx = af.levar_a_borda(mascara, marcador, -0.05)
     sel, _ = af._selecionar(perto)
     assert sel is not None and dx < 0
-    erro_c, erro_t = af._erros(sel, af._pose(marcador, H_20MM), H_20MM, desloc_px=(dx, 0.0))
+    erro_c, erro_t = af._erros(sel, af.centroide_mundo(marcador, H_20MM), H_20MM, desloc_px=(dx, 0.0))
     assert erro_c < 0.5 and erro_t < 0.1
 
 

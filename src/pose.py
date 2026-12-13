@@ -17,14 +17,14 @@ from convencoes import ESCALA, para_original, wrap_pi
 
 # Abaixo deste alongamento ρ = a/b a região é quase circular e θI não é
 # confiável (μ20 ≈ μ02 e μ11 ≈ 0: o eixo principal fica indefinido).
-# ρ medido pela Amanda em 1 de cada 3 quadros, com ESCALA = 0,5 (revisão do #6):
+# ρ medido pela Amanda em 1 de cada 3 quadros, com ESCALA = 0,5:
 #     marcador, video1 (225 quadros)          1,81 – 2,02
 #     marcador, video2 (120 quadros)          1,90 – 1,99
 #     cruz do piso inteira                    1,07 – 1,10
 #     cruz pela metade, sob o robô (video2)   ≈ 1,38
 # O limiar 1,2 serve só para dizer se o θI é confiável. NÃO o use para
 # separar o marcador da cruz na seleção (etapa 3): a cruz pela metade passa
-# de 1,2. Para isso, algo como 1,6 separa os dois casos com folga.
+# de 1,2. Para isso a seleção usa segmentacao.RHO_MIN_MARCADOR = 1,6.
 # Não descarta nada e a pose_imagem() NÃO avisa: o limiar só é usado em
 # ElipseEquivalente.orientacao_confiavel, que o overlay e o testar_momentos
 # mostram. Quem chama só a pose_imagem() e quer checar o θI deve chamar
