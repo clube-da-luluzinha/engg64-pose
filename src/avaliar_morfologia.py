@@ -39,7 +39,6 @@ import pandas as pd  # noqa: E402
 import pose  # noqa: E402
 import segmentacao  # noqa: E402
 from comparar_segmentacao import amostrar  # noqa: E402
-from convencoes import ESCALA  # noqa: E402
 from inspecionar_videos import PASTA_SAIDA, listar_videos, nome_video  # noqa: E402
 
 PASSO_QUADROS = 1  # todos os quadros
@@ -88,17 +87,6 @@ def buracos(componente: np.ndarray) -> int:
     return int(np.count_nonzero(cheio & (componente == 0)))
 
 
-def centroide_mundo(mascara: np.ndarray, H: np.ndarray) -> tuple[float, float, float]:
-    """(XW, YW) do centroide em mm, pela H_L, e θI em rad de uma máscara do quadro reduzido.
-
-    Atalho de pose.pose_imagem() + pose.imagem_para_mundo() para comparar
-    máscaras (aqui e no analisar_falhas.py); o ψ não interessa nessas medições.
-    """
-    uc, vc, theta = pose.pose_imagem(mascara, ESCALA)
-    X, Y = pose.imagem_para_mundo(uc, vc, H)
-    return float(np.ravel(X)[0]), float(np.ravel(Y)[0]), theta
-
-
 def avaliar_quadro(video: str, k: int, quadro: np.ndarray, H: np.ndarray):
     mascara = segmentacao.segmentar(quadro)
     rotulos, comps = segmentacao.componentes(mascara)
@@ -106,7 +94,7 @@ def avaliar_quadro(video: str, k: int, quadro: np.ndarray, H: np.ndarray):
         return [], []
     marcador = comps[0]
     ref = (rotulos == marcador.rotulo).astype(np.uint8) * 255
-    Xr, Yr, thr = centroide_mundo(ref, H)
+    Xr, Yr, thr = pose.posicao_mundo_e_theta(ref, H)
 
     linhas_c = [{
         "video": video, "k": k, "marcador": c is marcador, "area_px": c.area_px,
@@ -131,7 +119,7 @@ def avaliar_quadro(video: str, k: int, quadro: np.ndarray, H: np.ndarray):
         sobre[0] = 0
         j = int(np.argmax(sobre))
         marcador_limpo = (rot == j).astype(np.uint8) * 255
-        X, Y, th = centroide_mundo(marcador_limpo, H)
+        X, Y, th = pose.posicao_mundo_e_theta(marcador_limpo, H)
         dth = np.degrees(abs(th - thr)) % 180
         outros = [int(stats[i, cv2.CC_STAT_AREA]) for i in range(1, n) if i != j]
         linhas_l.append({

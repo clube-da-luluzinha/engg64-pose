@@ -130,8 +130,12 @@ def processar(caminho_video: str, H: np.ndarray, max_quadros: int | None = None,
 
     df = io_csv.salvar(linhas, caminho_csv(video))
     # tempo de processamento por quadro (sem a decodificação do vídeo), ao lado
-    # do CSV: o formato do CSV de pose é o do enunciado e não ganha coluna
-    avaliacao.salvar_tempos(tempos, avaliacao.caminho_tempos(video), k=[linha["k"] for linha in linhas])
+    # do CSV: o formato do CSV de pose é o do enunciado e não ganha coluna.
+    # O caminho sai do caminho_csv(), e não de avaliacao.caminho_tempos(), para
+    # o arquivo de tempos acompanhar o CSV de pose quando alguém troca a pasta
+    # (os testes trocam main.caminho_csv por uma pasta temporária).
+    caminho_tempos = os.path.join(os.path.dirname(caminho_csv(video)), f"{video}_tempos.csv")
+    avaliacao.salvar_tempos(tempos, caminho_tempos, k=[linha["k"] for linha in linhas])
     print(f"{video}: {len(df)} quadros, {df['valido'].mean():.1%} válidos, "
           f"{1000 * np.mean(tempos):.1f} ms/quadro -> {caminho_csv(video)}")
     return df

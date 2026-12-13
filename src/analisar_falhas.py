@@ -51,7 +51,6 @@ import pandas as pd  # noqa: E402
 import avaliacao  # noqa: E402
 import pose  # noqa: E402
 import segmentacao  # noqa: E402
-from avaliar_morfologia import centroide_mundo  # noqa: E402
 from comparar_segmentacao import amostrar  # noqa: E402
 from convencoes import ESCALA  # noqa: E402
 from inspecionar_videos import PASTA_SAIDA, listar_videos, nome_video  # noqa: E402
@@ -211,7 +210,7 @@ def avaliar_quadro(video: str, k: int, quadro: np.ndarray, H: np.ndarray) -> lis
     marcador, _ = _selecionar(mascara)
     if marcador is None:
         return []
-    ref = centroide_mundo(marcador, H)
+    ref = pose.posicao_mundo_e_theta(marcador, H)
     n_marcador = np.count_nonzero(marcador)
     linhas = []
 
@@ -397,7 +396,7 @@ def avaliar_ajustes_quadro(video, k, quadro, H, gt=None) -> list[dict]:
     ref_marcador, _ = _selecionar(segmentacao.segmentar(quadro))
     if ref_marcador is None:
         return []
-    ref = centroide_mundo(ref_marcador, H)
+    ref = pose.posicao_mundo_e_theta(ref_marcador, H)
     ref_uv = pose.pose_imagem(ref_marcador, ESCALA)[:2]
     linhas = []
 

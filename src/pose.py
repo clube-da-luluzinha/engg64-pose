@@ -115,6 +115,20 @@ def pose_imagem(mascara: np.ndarray, escala: float = ESCALA) -> tuple[float, flo
     return float(uc), float(vc), e.theta
 
 
+def posicao_mundo_e_theta(mascara: np.ndarray, H: np.ndarray,
+                          escala: float = ESCALA) -> tuple[float, float, float]:
+    """(XW, YW) do centroide em mm, pela H_L, e θI em rad, de uma máscara do quadro reduzido.
+
+    É a pose_imagem() seguida da imagem_para_mundo(), sem o ψ. Serve aos
+    scripts de medição (avaliar_morfologia.py, analisar_falhas.py), que
+    comparam a pose de duas máscaras; o pipeline usa pose_imagem() e
+    pose_mundo().
+    """
+    uc, vc, theta = pose_imagem(mascara, escala)
+    X, Y = imagem_para_mundo(uc, vc, H)
+    return float(X[0]), float(Y[0]), theta
+
+
 # Distância ℓ (px da imagem original) do 2º ponto ao centroide, na direção θI
 # (Eq. 5). O enunciado só exige ℓ > 0. Como a H_L é afim (última linha
 # [0 0 1]), ela leva o vetor ℓ·(cos θI, sin θI) para um vetor de mesma direção
