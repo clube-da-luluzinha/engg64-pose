@@ -3,6 +3,7 @@
 import os
 import sys
 
+import cv2
 import numpy as np
 import pandas as pd
 import pytest
@@ -105,3 +106,12 @@ def test_grade_desenha_origem_no_pixel_certo():
     saida = conferir_homografia.desenhar_grade(quadro, _H())
     assert saida.any() and not quadro.any()          # desenha numa cópia
     assert (saida[1082, 1953] == 255).all()          # disco branco na origem
+
+
+def test_posicao_mundo_e_theta_e_pose_imagem_mais_imagem_para_mundo():
+    """Atalho dos scripts de medição: mesmo (XW, YW) e θI de pose_imagem() + imagem_para_mundo()."""
+    m = np.zeros((1080, 1920), np.uint8)
+    cv2.fillPoly(m, [cv2.boxPoints(((1200.0, 400.0), (70.0, 36.0), 25.0)).astype(np.int32)], 255)
+    uc, vc, th = pose.pose_imagem(m)
+    X, Y = pose.imagem_para_mundo(uc, vc, _H())
+    assert pose.posicao_mundo_e_theta(m, _H()) == pytest.approx((X[0], Y[0], th))

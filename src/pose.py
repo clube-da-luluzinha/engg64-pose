@@ -17,14 +17,14 @@ from convencoes import ESCALA, para_original, wrap_pi
 
 # Abaixo deste alongamento ρ = a/b a região é quase circular e θI não é
 # confiável (μ20 ≈ μ02 e μ11 ≈ 0: o eixo principal fica indefinido).
-# ρ medido pela Amanda em 1 de cada 3 quadros, com ESCALA = 0,5 (revisão do #6):
+# ρ medido pela Amanda em 1 de cada 3 quadros, com ESCALA = 0,5:
 #     marcador, video1 (225 quadros)          1,81 – 2,02
 #     marcador, video2 (120 quadros)          1,90 – 1,99
 #     cruz do piso inteira                    1,07 – 1,10
 #     cruz pela metade, sob o robô (video2)   ≈ 1,38
 # O limiar 1,2 serve só para dizer se o θI é confiável. NÃO o use para
 # separar o marcador da cruz na seleção (etapa 3): a cruz pela metade passa
-# de 1,2. Para isso, algo como 1,6 separa os dois casos com folga.
+# de 1,2. Para isso a seleção usa segmentacao.RHO_MIN_MARCADOR = 1,6.
 # Não descarta nada e a pose_imagem() NÃO avisa: o limiar só é usado em
 # ElipseEquivalente.orientacao_confiavel, que o overlay e o testar_momentos
 # mostram. Quem chama só a pose_imagem() e quer checar o θI deve chamar
@@ -113,6 +113,20 @@ def pose_imagem(mascara: np.ndarray, escala: float = ESCALA) -> tuple[float, flo
     e = elipse_equivalente(mascara)
     uc, vc = para_original(e.u, e.v, escala)
     return float(uc), float(vc), e.theta
+
+
+def posicao_mundo_e_theta(mascara: np.ndarray, H: np.ndarray,
+                          escala: float = ESCALA) -> tuple[float, float, float]:
+    """(XW, YW) do centroide em mm, pela H_L, e θI em rad, de uma máscara do quadro reduzido.
+
+    É a pose_imagem() seguida da imagem_para_mundo(), sem o ψ. Serve aos
+    scripts de medição (avaliar_morfologia.py, analisar_falhas.py), que
+    comparam a pose de duas máscaras; o pipeline usa pose_imagem() e
+    pose_mundo().
+    """
+    uc, vc, theta = pose_imagem(mascara, escala)
+    X, Y = imagem_para_mundo(uc, vc, H)
+    return float(X[0]), float(Y[0]), theta
 
 
 # Distância ℓ (px da imagem original) do 2º ponto ao centroide, na direção θI

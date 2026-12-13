@@ -72,6 +72,8 @@ src/
                        testes visuais e dados de teste
   escolher_escala.py, comparar_segmentacao.py, avaliar_*.py, inspecionar_videos.py
                        medições que justificam os parâmetros
+  analisar_falhas.py   falhas provocadas (oclusão, borda, reflexo) e figura
+                       de exemplos de segmentação
 tests/                 testes (pytest)
 data/                  H.txt e ground_truth/ (os vídeos não vão junto)
 results/               saídas geradas

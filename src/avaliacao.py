@@ -154,6 +154,7 @@ def salvar_tempos(tempos_s, caminho: str, k=None) -> pd.DataFrame:
 
 
 def carregar_tempos(caminho: str) -> pd.DataFrame:
+    """Lê o arquivo da salvar_tempos(); ValueError se as colunas não forem COLUNAS_TEMPOS."""
     df = pd.read_csv(caminho)
     if list(df.columns) != COLUNAS_TEMPOS:
         raise ValueError(f"colunas {list(df.columns)} != {COLUNAS_TEMPOS}")
@@ -186,14 +187,19 @@ def _metricas_gt(c: pd.DataFrame) -> dict:
 
 
 def _resumo(video: str, dfs: list, comparacoes: list, tempos: list) -> dict:
+    """Parte comum de resumo() e resumo_geral(): soma as métricas de um ou mais vídeos.
+
+    dfs: CSVs de pose; comparacoes: saídas de comparar_com_gt() (vazia sem GT);
+    tempos: arrays de tempos por quadro em s (vazia sem tempos).
+    """
     quadros = sum(len(d) for d in dfs)
     validos = sum(int(d["valido"].sum()) for d in dfs)
     lac = [lacunas(d) for d in dfs]
     r = {"video": video, "quadros": quadros, "validos": validos,
          "taxa_validos": validos / quadros if quadros else np.nan,
          "trechos": sum(len(pose.dividir_trechos(d["k"].to_numpy(), d["valido"].to_numpy() == 1)) for d in dfs),
-         "lacunas": sum(len(l) for l in lac),
-         "maior_lacuna": max([int(l["n_quadros"].max()) for l in lac if len(l)], default=0),
+         "lacunas": sum(len(lv) for lv in lac),
+         "maior_lacuna": max([int(lv["n_quadros"].max()) for lv in lac if len(lv)], default=0),
          "saltos_psi": sum(len(saltos_psi(d)) for d in dfs)}
     if comparacoes:
         r.update(_metricas_gt(pd.concat(comparacoes, ignore_index=True)))
@@ -243,7 +249,7 @@ def resumo_geral(entradas: list, tol_px: float = TOL_SELECAO_PX, video: str = "t
     return _resumo(video, dfs, comparacoes, tempos)
 
 
-# --- Continuidade de ψ (card "Resolver ambiguidade de 180° em ψ") -------------
+# --- Continuidade de ψ (ambiguidade de 180°) -----------------------------------
 
 LIMIAR_SALTO_GRAUS = 90.0   # salto maior que isso entre vizinhos = frente trocada
 

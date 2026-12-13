@@ -41,7 +41,8 @@ Mundo
       não resolve a ambiguidade de 180°; ψ sai das Eqs. 4–6, não dela. Por
       causa das duas escalas, a diferença chega a 0,42°.
     - ψ no CSV fica em (−π, π], já com a ambiguidade de 180° resolvida.
-      Para gráficos contínuos, usar np.unwrap na hora de plotar.
+      Para gráficos contínuos, usar graficos.psi_continuo_graus(), que
+      desenrola o ψ por trecho e deixa NaN nas lacunas.
 Unidades
     - Ângulos em rad nos arquivos; graus só nos rótulos dos gráficos.
 Quadros inválidos

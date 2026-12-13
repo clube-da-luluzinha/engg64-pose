@@ -49,6 +49,13 @@ def validar(df: pd.DataFrame) -> None:
 
 
 def salvar(linhas: list[dict] | pd.DataFrame, caminho: str) -> pd.DataFrame:
+    """Grava o CSV de pose no formato do contrato (colunas, 6 casas, UTF-8).
+
+    Entrada: lista de linhas (dicts de nova_linha()) ou DataFrame; caminho do
+    arquivo (a pasta é criada se faltar). Saída: o DataFrame gravado, com as
+    colunas na ordem de COLUNAS_CSV. Valida antes de gravar (validar()), então
+    um CSV fora do contrato nunca chega ao disco.
+    """
     df = linhas if isinstance(linhas, pd.DataFrame) else pd.DataFrame(linhas)
     df = df[COLUNAS_CSV].astype({"k": int, "valido": int})
     validar(df)
@@ -59,6 +66,7 @@ def salvar(linhas: list[dict] | pd.DataFrame, caminho: str) -> pd.DataFrame:
 
 
 def carregar(caminho: str) -> pd.DataFrame:
+    """Lê um CSV de pose e confere o contrato (validar()); ValueError se não bater."""
     df = pd.read_csv(caminho, sep=CSV_SEPARADOR, encoding=CSV_ENCODING)
     validar(df)
     return df

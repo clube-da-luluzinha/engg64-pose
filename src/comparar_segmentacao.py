@@ -44,6 +44,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+import pose  # noqa: E402
 import segmentacao  # noqa: E402
 from convencoes import ESCALA  # noqa: E402
 from inspecionar_videos import PASTA_SAIDA, listar_videos, nome_video  # noqa: E402
@@ -285,11 +286,8 @@ COLUNAS_CONFERENCIA = [
 
 
 def _rho(componente: np.ndarray) -> float:
-    """Razão entre os eixos da elipse com os mesmos momentos de 2ª ordem."""
-    m = cv2.moments(componente, binaryImage=True)
-    mu20, mu02, mu11 = m["mu20"], m["mu02"], m["mu11"]
-    raiz = np.hypot(mu20 - mu02, 2 * mu11)
-    return float(np.sqrt((mu20 + mu02 + raiz) / (mu20 + mu02 - raiz)))
+    """Razão a/b entre os eixos da elipse equivalente (pose.elipse_equivalente)."""
+    return pose.elipse_equivalente(componente).rho
 
 
 def _falha(motivo: str) -> dict:

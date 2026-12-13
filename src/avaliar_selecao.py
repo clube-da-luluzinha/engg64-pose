@@ -36,7 +36,9 @@ import cv2
 import numpy as np
 import pandas as pd
 
+import avaliacao
 import pose
+import rotular_gt
 import segmentacao
 from comparar_segmentacao import JANELA_CRUZ, amostrar
 from convencoes import ESCALA
@@ -48,10 +50,9 @@ PASSO_QUADROS = 1  # todos os quadros
 # (docs/segmentacao.md); com 60, 72%.
 LIMIARES = (segmentacao.LIMIAR_VERMELHO, 80, 70, 60)
 
-# Tolerância para "seleção incorreta", a mesma do avaliacao.selecoes_incorretas.
-TOL_PX = 20.0
-
-PASTA_GT = os.path.join("data", "ground_truth")
+# Tolerância para "seleção incorreta" e pasta do ground truth: as mesmas das métricas.
+TOL_PX = avaliacao.TOL_SELECAO_PX
+PASTA_GT = rotular_gt.PASTA_GT
 
 COLUNAS_SELECAO = [
     "video", "k", "limiar",
@@ -144,14 +145,12 @@ def tabela_pipeline(df: pd.DataFrame) -> str:
 
 def tabela_gt(df: pd.DataFrame, pasta_gt: str = PASTA_GT) -> str:
     """Contra o ground truth, com a mesma conta do avaliacao.comparar_com_gt()."""
-    import avaliacao
-    import rotular_gt
     linhas = ["| Vídeo | Quadros rotulados (visíveis) | Válidos | Erro do centroide (px): mediana / máx "
               "| Seleções incorretas (> 20 px) |",
               "|---|---|---|---|---|"]
     x = df[df.limiar == segmentacao.LIMIAR_VERMELHO]
     for video, v in x.groupby("video", sort=False):
-        caminho = os.path.join(pasta_gt, f"{video}_gt.csv")
+        caminho = rotular_gt.caminho_gt(video, pasta_gt)
         if not os.path.exists(caminho):
             continue
         c = avaliacao.comparar_com_gt(v, rotular_gt.carregar_gt(caminho), TOL_PX)

@@ -48,6 +48,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+import avaliacao  # noqa: E402
 import pose  # noqa: E402
 import segmentacao  # noqa: E402
 from comparar_segmentacao import amostrar  # noqa: E402
@@ -104,12 +105,6 @@ COLUNAS = [
 def _selecionar(mascara: np.ndarray):
     limpa, rotulos, lista = segmentacao.limpar_e_listar(mascara)
     return segmentacao.selecionar_marcador(limpa, None, (rotulos, lista))
-
-
-def _pose(marcador: np.ndarray, H: np.ndarray):
-    uc, vc, th = pose.pose_imagem(marcador, ESCALA)
-    X, Y = pose.imagem_para_mundo(uc, vc, H)
-    return float(np.ravel(X)[0]), float(np.ravel(Y)[0]), th
 
 
 def _erros(marcador, ref, H, desloc_px=(0.0, 0.0)):
@@ -215,7 +210,7 @@ def avaliar_quadro(video: str, k: int, quadro: np.ndarray, H: np.ndarray) -> lis
     marcador, _ = _selecionar(mascara)
     if marcador is None:
         return []
-    ref = _pose(marcador, H)
+    ref = pose.posicao_mundo_e_theta(marcador, H)
     n_marcador = np.count_nonzero(marcador)
     linhas = []
 
@@ -346,7 +341,7 @@ REFLEXOS_AJUSTE = (("clareia", 0.2), ("clareia", 0.3), ("clareia", 0.4),
                    ("mancha", 0.1), ("mancha", 0.25), ("mancha", 0.5), ("soma", 90))
 # Limiares baixos em que a cruz entra na máscara (teste de estresse do avaliar_selecao.py).
 LIMIARES_CRUZ = (70, 60)
-TOL_PX = 20.0   # seleção de outra coisa: centroide a mais disto (px, 3840×2160) do de referência
+TOL_PX = avaliacao.TOL_SELECAO_PX   # seleção de outra coisa: centroide a mais disto (px, 3840×2160) do de referência
 
 COLUNAS_AJUSTES = [
     "video", "k", "ajuste",
@@ -401,7 +396,7 @@ def avaliar_ajustes_quadro(video, k, quadro, H, gt=None) -> list[dict]:
     ref_marcador, _ = _selecionar(segmentacao.segmentar(quadro))
     if ref_marcador is None:
         return []
-    ref = _pose(ref_marcador, H)
+    ref = pose.posicao_mundo_e_theta(ref_marcador, H)
     ref_uv = pose.pose_imagem(ref_marcador, ESCALA)[:2]
     linhas = []
 
