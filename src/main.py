@@ -154,8 +154,11 @@ def processar(caminho_video: str, H: np.ndarray, max_quadros: int | None = None,
     # .mat para a entrega ("arquivos de resultados em MAT, CSV ou equivalente")
     io_csv.salvar_mat(df, io_csv.caminho_mat(caminho_csv(video)), H=H, fps=fps)
     if sobreposicao:
-        n = overlay.gravar_video(caminho_video, df, recortes, H, sobreposicao, motivos_k, largura_video)
-        print(f"  sobreposição: {n} quadros -> {sobreposicao}")
+        n, codificacao = overlay.gravar_video(caminho_video, df, recortes, H, sobreposicao, motivos_k,
+                                              largura_video)
+        print(f"  sobreposição: {n} quadros, {codificacao} -> {sobreposicao}")
+        if n != len(df):
+            print(f"  aviso: a 2ª leitura do vídeo parou em {n} de {len(df)} quadros")
     return df
 
 

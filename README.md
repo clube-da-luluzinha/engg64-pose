@@ -53,7 +53,7 @@ Em `results/`, para cada vídeo:
   `k` é o índice do quadro (a partir de 0) e `t_s` o tempo em segundos. `uc_px, vc_px` estão na resolução original (3840 × 2160), com origem no canto superior esquerdo. `XW_mm, YW_mm` em mm e ângulos em rad. Quadro sem marcador tem `valido = 0` e as colunas de pose vazias.
 - `<video>_pose.mat`: o mesmo CSV para o MATLAB (`r = load('results/video1_pose.mat')`), uma variável por coluna (vetores N×1, NaN nos quadros inválidos), mais `H` e `fps`.
 - `<video>_tempos.csv`: tempo de processamento por quadro (`k,tempo_s`).
-- `<video>_sobreposicao.mp4` (com `--sobreposicao`): o vídeo em 1920 × 1080 com o contorno, a elipse, os eixos e o centroide do marcador, uma seta verde na frente do robô (ψ) e o caminho já percorrido; embaixo, t, (X_W, Y_W) e ψ. Para um arquivo menor, `--largura-video 1280`.
+- `<video>_sobreposicao.mp4` (com `--sobreposicao`): o vídeo em 1920 × 1080 com o contorno, a elipse, os eixos e o centroide do marcador, uma seta verde na frente do robô (ψ) e o caminho já percorrido; embaixo, t, (X_W, Y_W) e ψ. Sai em H.264 se o `ffmpeg` estiver instalado (toca no navegador; ~11 MB no video1) e, sem ele, em MPEG-4 pelo próprio OpenCV (~27 MB; abre no VLC e nos players do Windows, mas não no navegador). Para um arquivo menor, `--largura-video 1280`.
 - `metricas.csv` e `figuras/`: tabela e gráficos do relatório.
 
 ## Estrutura

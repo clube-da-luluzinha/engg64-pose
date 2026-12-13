@@ -1,6 +1,7 @@
 """Saídas da entrega: .mat do CSV de pose e vídeo com sobreposição (main.py --sobreposicao)."""
 
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -83,12 +84,17 @@ def test_recorte_ida_e_volta():
     assert overlay.mascara_do_recorte(None, (4, 4)) is None
 
 
-def test_processar_grava_mat_e_video(video_sintetico, tmp_path, monkeypatch):
+@pytest.mark.parametrize("com_ffmpeg", [True, False])
+def test_processar_grava_mat_e_video(video_sintetico, tmp_path, monkeypatch, com_ffmpeg):
+    if com_ffmpeg and shutil.which("ffmpeg") is None:
+        pytest.skip("sem ffmpeg nesta máquina")
+    if not com_ffmpeg:   # o caminho sem ffmpeg: MPEG-4 pelo próprio OpenCV
+        monkeypatch.setattr(overlay.shutil, "which", lambda nome: None)
     _pipeline_falso(monkeypatch)
     monkeypatch.chdir(tmp_path)
     destino = str(tmp_path / "saida" / "sintetico_sobreposicao.mp4")
 
-    df = main.processar(video_sintetico, np.eye(3), sobreposicao=destino, largura_video=2 * LARG)
+    df = main.processar(video_sintetico, np.eye(3), sobreposicao=destino, largura_video=2 * LARG + 1)
 
     assert list(df["valido"]) == [0 if k in INVALIDOS else 1 for k in range(N_QUADROS)]
     m = loadmat(os.path.join("results", "sintetico_pose.mat"))
@@ -96,8 +102,11 @@ def test_processar_grava_mat_e_video(video_sintetico, tmp_path, monkeypatch):
     cap = cv2.VideoCapture(destino)
     assert cap.isOpened()
     assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == N_QUADROS
+    # largura ímpar pedida: sai a par mais próxima abaixo, com a proporção mantida
     assert (cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == (2 * LARG, 2 * ALT)
     assert cap.get(cv2.CAP_PROP_FPS) == pytest.approx(FPS, rel=0.01)
+    fourcc = int(cap.get(cv2.CAP_PROP_FOURCC)).to_bytes(4, "little").decode(errors="replace").lower()
+    assert fourcc in (("avc1", "h264") if com_ffmpeg else ("mp4v", "fmp4"))
     cap.release()
 
 

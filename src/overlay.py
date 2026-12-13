@@ -14,6 +14,8 @@ mesma convenção de centro de pixel de convencoes.para_original().
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 
 import cv2
 import numpy as np
@@ -166,7 +168,41 @@ def _escrever(img, linhas, fonte, esp, aviso=False):
 COR_FRENTE = (0, 220, 0)        # seta da frente do robô (ψ), verde
 COR_TRILHA = (255, 255, 255)    # caminho já percorrido pelo centroide
 COMPRIMENTO_SETA_MM = 250.0     # seta da frente, no piso (~1/4 do robô a mais que o marcador)
-FOURCC_VIDEO = "mp4v"           # MPEG-4 Parte 2: o OpenCV grava sem codec extra no Windows/Linux/Colab
+# Codificação do vídeo: H.264 pelo ffmpeg, se ele estiver instalado (toca em
+# qualquer player e no navegador, e o arquivo sai ~4× menor: 6,7 MB contra
+# 27 MB no video1); senão, MPEG-4 Parte 2 pelo próprio OpenCV, que não precisa
+# de nada além do opencv-python, mas não toca no navegador.
+FOURCC_VIDEO = "mp4v"
+FFMPEG_H264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+               "-movflags", "+faststart"]
+
+
+class _EscritorFFmpeg:
+    """Manda os quadros BGR para o ffmpeg pela entrada padrão (H.264)."""
+
+    def __init__(self, ffmpeg: str, destino: str, fps: float, tamanho: tuple[int, int]):
+        cmd = [ffmpeg, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
+               "-s", f"{tamanho[0]}x{tamanho[1]}", "-r", f"{fps:.6f}", "-i", "-", *FFMPEG_H264, destino]
+        self._p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def write(self, img: np.ndarray) -> None:
+        self._p.stdin.write(np.ascontiguousarray(img).tobytes())
+
+    def release(self) -> None:
+        self._p.stdin.close()
+        erro = self._p.stderr.read().decode(errors="replace")
+        if self._p.wait() != 0:
+            raise RuntimeError(f"ffmpeg falhou: {erro.strip()}")
+
+
+def _abrir_escritor(destino: str, fps: float, tamanho: tuple[int, int], usar_ffmpeg: bool):
+    ffmpeg = shutil.which("ffmpeg") if usar_ffmpeg else None
+    if ffmpeg:
+        return _EscritorFFmpeg(ffmpeg, destino, fps, tamanho), "H.264 (ffmpeg)"
+    escritor = cv2.VideoWriter(destino, cv2.VideoWriter_fourcc(*FOURCC_VIDEO), fps, tamanho)
+    if not escritor.isOpened():
+        raise RuntimeError(f"não consegui abrir {destino} para escrita ({FOURCC_VIDEO})")
+    return escritor, f"MPEG-4 ({FOURCC_VIDEO}, OpenCV)"
 
 
 def recortar(marcador: np.ndarray | None):
@@ -228,13 +264,16 @@ def desenhar_quadro_video(reduzido: np.ndarray, recorte, linha: dict, H: np.ndar
 
 
 def gravar_video(caminho_video: str, df, recortes: list, H: np.ndarray, destino: str,
-                 motivos: list | None = None, largura: int | None = None) -> int:
+                 motivos: list | None = None, largura: int | None = None,
+                 usar_ffmpeg: bool = True) -> tuple[int, str]:
     """Lê o vídeo de novo e grava o vídeo com sobreposição (desenhar_quadro_video).
 
     df: o CSV de pose já final; recortes[k]: recortar() do marcador do quadro k
     (None se inválido); motivos[k]: motivo da rejeição, para o texto. O vídeo
     sai no fps medido (t_s) e na resolução do quadro reduzido, ou com
-    `largura` px de largura (a altura acompanha). Devolve quantos quadros gravou.
+    `largura` px de largura (a altura acompanha), em H.264 se houver ffmpeg
+    (FFMPEG_H264) e em MPEG-4 pelo OpenCV se não. Devolve (quadros gravados,
+    codificação usada).
     """
     linhas = df.to_dict("records")
     n = len(linhas)
@@ -243,7 +282,7 @@ def gravar_video(caminho_video: str, df, recortes: list, H: np.ndarray, destino:
     if not cap.isOpened():
         raise FileNotFoundError(caminho_video)
     os.makedirs(os.path.dirname(destino) or ".", exist_ok=True)
-    escritor, trilha, gravados = None, [[]], 0
+    escritor, codificacao, trilha, gravados = None, "", [[]], 0
     try:
         for k, linha in enumerate(linhas):
             ok, quadro = cap.read()
@@ -257,20 +296,19 @@ def gravar_video(caminho_video: str, df, recortes: list, H: np.ndarray, destino:
             img = desenhar_quadro_video(reduzido, recortes[k], linha, H, trilha,
                                         motivos[k] if motivos else None)
             if largura and largura != img.shape[1]:
-                img = cv2.resize(img, (largura, round(img.shape[0] * largura / img.shape[1])),
-                                 interpolation=cv2.INTER_AREA)
+                # lados pares: o H.264 em yuv420p não aceita ímpar
+                w = max(2, largura // 2 * 2)
+                h = max(2, round(img.shape[0] * w / img.shape[1] / 2) * 2)
+                img = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
             if escritor is None:
-                escritor = cv2.VideoWriter(destino, cv2.VideoWriter_fourcc(*FOURCC_VIDEO), fps,
-                                           (img.shape[1], img.shape[0]))
-                if not escritor.isOpened():
-                    raise RuntimeError(f"não consegui abrir {destino} para escrita ({FOURCC_VIDEO})")
+                escritor, codificacao = _abrir_escritor(destino, fps, (img.shape[1], img.shape[0]), usar_ffmpeg)
             escritor.write(img)
             gravados += 1
     finally:
         cap.release()
         if escritor is not None:
             escritor.release()
-    return gravados
+    return gravados, codificacao
 
 
 def _escrever_embaixo(img, linhas, fonte, esp, aviso=False):
