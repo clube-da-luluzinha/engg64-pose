@@ -69,6 +69,8 @@ avaliacao.resumo(df, gt=None, tempos_s=None)     -> dict               todas as 
 avaliacao.resumo_geral([(df, gt, tempos_s), …])   -> dict               os vídeos juntos (linha "todos"): amostra sistemática somada
 graficos.salvar_figuras(df, pasta, gt=None)      -> [caminhos]         temporais (imagem e mundo), trajetória com setas, validade
 overlay.desenhar_overlay(quadro, mascara, elipse, pose, k) -> cópia do quadro com a sobreposição
+overlay.gravar_video(video, df, recortes, H, destino) -> nº de quadros  vídeo com sobreposição (2ª leitura, ψ final)
+io_csv.salvar_mat(df, caminho, **extras)          -> None               o CSV de pose em .mat (vetores N×1), com H e fps
 rotular_gt.carregar_gt(caminho)                  -> DataFrame do ground truth (COLUNAS_GT)
 ```
 
