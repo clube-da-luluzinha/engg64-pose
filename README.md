@@ -34,7 +34,7 @@ python src/main.py data/video1.MP4 --H data/H.txt --sobreposicao
 python src/main.py data/video2.MP4 --H data/H.txt --sobreposicao
 ```
 
-  Use o nome do arquivo exatamente como está em `data/` (extensão `.MP4` maiúscula). Opções: `--max-quadros N` processa só os N primeiros quadros (teste rápido); `--psi-inicial` (rad) fixa a frente do robô no 1º quadro, que, sem ele, sai do sentido do movimento. `--sobreposicao` grava também o vídeo com sobreposição (lê o vídeo uma 2ª vez); sem ela, saem só o CSV, o `.mat` e os tempos.
+  Use o nome do arquivo exatamente como está em `data/` (extensão `.MP4` maiúscula). Opções: `--max-quadros N` processa só os N primeiros quadros (teste rápido); `--psi-inicial` (rad) fixa a frente do robô no 1º quadro, que, sem ele, sai do sentido do movimento. `--sobreposicao` grava também o vídeo com sobreposição (lê o vídeo uma 2ª vez), e `--saida-sobreposicao ARQUIVO` muda o caminho dele; sem nenhum dos dois, saem só o CSV, o `.mat` e os tempos.
 
 3. Métricas e figuras dos dois vídeos:
 

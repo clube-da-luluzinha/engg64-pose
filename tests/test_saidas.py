@@ -125,3 +125,30 @@ def test_quadro_invalido_desenha_sem_seta(tmp_path):
     assert img.shape == reduzido.shape and img.any()     # só o texto
     verde = (img[..., 1] > 200) & (img[..., 0] < 80) & (img[..., 2] < 80)
     assert not verde.any()                               # sem a seta da frente
+
+
+def test_argumentos_da_sobreposicao():
+    # chave sem valor: antes do vídeo, não engole o nome dele
+    a = main.ler_argumentos(["--sobreposicao", "data/video1.MP4"])
+    assert a.video == "data/video1.MP4"
+    assert os.path.basename(a.sobreposicao) == "video1_sobreposicao.mp4"
+    assert main.ler_argumentos(["data/video1.MP4"]).sobreposicao is None
+    a = main.ler_argumentos(["data/video2.MP4", "--saida-sobreposicao", "x/v2.mp4"])
+    assert a.sobreposicao == "x/v2.mp4"
+
+
+def test_seta_usa_a_frente_do_psi():
+    """A seta vai do centroide para o lado de ψ; com ψ + π, para o lado oposto."""
+    H = np.array([[0, -0.9102, 1952.5904], [-0.9236, 0, 1081.7977], [0, 0, 1]])
+    fundo = np.zeros((1080, 1920, 3), np.uint8)
+    pontas = []
+    for psi in (0.0, np.pi):    # ψ = 0: frente em +XW, que é para cima na imagem
+        linha = pd.Series(io_csv.nova_linha("v", 0, 30.0))
+        linha.update(pd.Series(dict(valido=1, uc_px=1952.6, vc_px=1081.8, thetaI_rad=np.pi / 2,
+                                    XW_mm=0.0, YW_mm=0.0, psi_rad=psi)))
+        m = np.zeros((1080, 1920), np.uint8)
+        m[520:562, 960:992] = 255
+        img = overlay.desenhar_quadro_video(fundo, overlay.recortar(m), linha, H, [[]])
+        verde = (img[..., 1] > 200) & (img[..., 0] < 80) & (img[..., 2] < 80)
+        pontas.append(np.nonzero(verde)[0].mean())          # linha média da seta
+    assert pontas[0] < 540 < pontas[1]                      # para cima com ψ = 0, para baixo com ψ = π

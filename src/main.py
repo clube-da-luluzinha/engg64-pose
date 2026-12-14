@@ -155,7 +155,7 @@ def processar(caminho_video: str, H: np.ndarray, max_quadros: int | None = None,
     io_csv.salvar_mat(df, io_csv.caminho_mat(caminho_csv(video)), H=H, fps=fps)
     if sobreposicao:
         n, codificacao = overlay.gravar_video(caminho_video, df, recortes, H, sobreposicao, motivos_k,
-                                              largura_video)
+                                              largura_video, fps=fps)
         print(f"  sobreposição: {n} quadros, {codificacao} -> {sobreposicao}")
         if n != len(df):
             print(f"  aviso: a 2ª leitura do vídeo parou em {n} de {len(df)} quadros")
@@ -178,21 +178,34 @@ def resumo_trechos(trechos: list[dict]) -> str:
     return f"{len(trechos)} trecho{'s' if len(trechos) > 1 else ''} ({partes})"
 
 
-if __name__ == "__main__":
+def ler_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
+    """Argumentos da linha de comando; a.sobreposicao já vem como caminho (ou None)."""
     ap = argparse.ArgumentParser(description="Pipeline completo: vídeo -> results/<video>_pose.csv")
     ap.add_argument("video", help="vídeo 3840×2160, ex.: data/video1.MP4")
     ap.add_argument("--H", default="data/H.txt", help="matriz 3×3 mundo(mm) -> imagem(px)")
     ap.add_argument("--max-quadros", type=int, default=None, help="processa só os N primeiros quadros")
-    ap.add_argument("--sobreposicao", nargs="?", const="", default=None, metavar="ARQUIVO",
-                    help="grava também o vídeo com sobreposição (padrão: results/<video>_sobreposicao.mp4)")
+    ap.add_argument("--sobreposicao", action="store_true",
+                    help="grava também o vídeo com sobreposição em results/<video>_sobreposicao.mp4")
+    ap.add_argument("--saida-sobreposicao", default=None, metavar="ARQUIVO",
+                    help="outro caminho para o vídeo com sobreposição (implica --sobreposicao)")
     ap.add_argument("--largura-video", type=int, default=None,
                     help="largura do vídeo com sobreposição em px (padrão: 1920, a do quadro reduzido)")
     ap.add_argument("--psi-inicial", type=float, default=None,
                     help="frente do robô no 1º quadro (rad), vale para o 1º trecho; sem ele, e nos "
                          "trechos depois de lacunas longas, a frente sai do sentido do movimento")
-    a = ap.parse_args()
-    sobreposicao = a.sobreposicao
-    if sobreposicao == "":   # --sobreposicao sem arquivo: ao lado do CSV
+    a = ap.parse_args(argv)
+    # --sobreposicao é só uma chave (sem valor), para não engolir o nome do
+    # vídeo quando vem antes dele; o caminho fica no --saida-sobreposicao
+    if a.saida_sobreposicao:
+        a.sobreposicao = a.saida_sobreposicao
+    elif a.sobreposicao:   # padrão: ao lado do CSV
         nome = os.path.splitext(os.path.basename(a.video))[0]
-        sobreposicao = os.path.join(os.path.dirname(caminho_csv(nome)), f"{nome}_sobreposicao.mp4")
-    processar(a.video, np.loadtxt(a.H), a.max_quadros, a.psi_inicial, sobreposicao, a.largura_video)
+        a.sobreposicao = os.path.join(os.path.dirname(caminho_csv(nome)), f"{nome}_sobreposicao.mp4")
+    else:
+        a.sobreposicao = None
+    return a
+
+
+if __name__ == "__main__":
+    a = ler_argumentos()
+    processar(a.video, np.loadtxt(a.H), a.max_quadros, a.psi_inicial, a.sobreposicao, a.largura_video)

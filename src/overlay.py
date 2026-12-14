@@ -22,7 +22,7 @@ import numpy as np
 
 import segmentacao
 from convencoes import ESCALA, para_reduzida
-from pose import ElipseEquivalente, elipse_equivalente
+from pose import ElipseEquivalente, elipse_equivalente, mundo_para_imagem
 
 # Cores em BGR (as mesmas do ED9: contorno amarelo, elipse magenta,
 # eixo principal vermelho, secundário ciano)
@@ -167,9 +167,9 @@ def _escrever(img, linhas, fonte, esp, aviso=False):
 
 COR_FRENTE = (0, 220, 0)        # seta da frente do robô (ψ), verde
 COR_TRILHA = (255, 255, 255)    # caminho já percorrido pelo centroide
-COMPRIMENTO_SETA_MM = 250.0     # seta da frente, no piso (~1/4 do robô a mais que o marcador)
+COMPRIMENTO_SETA_MM = 250.0     # comprimento da seta da frente, medido no piso
 # Codificação do vídeo: H.264 pelo ffmpeg, se ele estiver instalado (toca em
-# qualquer player e no navegador, e o arquivo sai ~4× menor: 6,7 MB contra
+# qualquer player e no navegador, e o arquivo sai ~2,5× menor: 11 MB contra
 # 27 MB no video1); senão, MPEG-4 Parte 2 pelo próprio OpenCV, que não precisa
 # de nada além do opencv-python, mas não toca no navegador.
 FOURCC_VIDEO = "mp4v"
@@ -249,9 +249,9 @@ def desenhar_quadro_video(reduzido: np.ndarray, recorte, linha: dict, H: np.ndar
 
     if valido:
         X, Y, psi = linha["XW_mm"], linha["YW_mm"], linha["psi_rad"]
-        p = H @ np.array([X + COMPRIMENTO_SETA_MM * np.cos(psi), Y + COMPRIMENTO_SETA_MM * np.sin(psi), 1.0])
+        uf, vf = mundo_para_imagem(X + COMPRIMENTO_SETA_MM * np.cos(psi), Y + COMPRIMENTO_SETA_MM * np.sin(psi), H)
         u0, v0 = para_reduzida(linha["uc_px"], linha["vc_px"])
-        u1, v1 = para_reduzida(p[0] / p[2], p[1] / p[2])
+        u1, v1 = para_reduzida(uf[0], vf[0])
         cv2.arrowedLine(saida, _pt(float(u0), float(v0)), _pt(float(u1), float(v1)), COR_FRENTE,
                         esp, cv2.LINE_AA, _SHIFT, 0.25)
         texto = [f"t = {linha['t_s']:.2f} s",
@@ -265,7 +265,7 @@ def desenhar_quadro_video(reduzido: np.ndarray, recorte, linha: dict, H: np.ndar
 
 def gravar_video(caminho_video: str, df, recortes: list, H: np.ndarray, destino: str,
                  motivos: list | None = None, largura: int | None = None,
-                 usar_ffmpeg: bool = True) -> tuple[int, str]:
+                 usar_ffmpeg: bool = True, fps: float | None = None) -> tuple[int, str]:
     """Lê o vídeo de novo e grava o vídeo com sobreposição (desenhar_quadro_video).
 
     df: o CSV de pose já final; recortes[k]: recortar() do marcador do quadro k
@@ -277,7 +277,8 @@ def gravar_video(caminho_video: str, df, recortes: list, H: np.ndarray, destino:
     """
     linhas = df.to_dict("records")
     n = len(linhas)
-    fps = (n - 1) / linhas[-1]["t_s"] if n > 1 and linhas[-1]["t_s"] > 0 else 30.0
+    if fps is None:   # sem o fps do main.py: o mesmo, tirado de t_s = k / fps
+        fps = (n - 1) / linhas[-1]["t_s"] if n > 1 and linhas[-1]["t_s"] > 0 else 30.0
     cap = cv2.VideoCapture(caminho_video)
     if not cap.isOpened():
         raise FileNotFoundError(caminho_video)
