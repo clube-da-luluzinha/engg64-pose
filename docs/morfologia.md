@@ -6,7 +6,7 @@ Registro da Etapa 2 (morfologia): como a máscara da `segmentar()` é limpa e qu
 
 - A `limpar()` faz abertura e fechamento com elemento 3×3 em cruz (o `MORPH_ELLIPSE` 3×3 do OpenCV é o "+" de 5 px) e depois remove os componentes menores que 2000 px em 3840 × 2160 (500 px a 0,5).
 - Nos 1035 quadros, não sobra nada além do marcador nem buraco nele, e a pose do marcador muda no máximo 0,29 mm e 0,21°.
-- O LED vermelho do robô sai pelo filtro de área, e não por uma abertura grande. A abertura 7×7, que também tiraria o LED, move o centroide até 0,9 mm e o θI até 0,6°.
+- O botão vermelho de parada do robô sai pelo filtro de área, e não por uma abertura grande. A abertura 7×7, que também tiraria o botão, move o centroide até 0,9 mm e o θI até 0,6°.
 - A `componentes()` devolve, para cada componente, área, centroide, caixa, ρ e θ da elipse equivalente (`pose.elipse_equivalente`), solidez, retangularidade e se ele toca a borda. É a entrada da `selecionar_marcador()`.
 
 ## O que há para limpar
@@ -14,7 +14,7 @@ Registro da Etapa 2 (morfologia): como a máscara da `segmentar()` é limpa e qu
 Depois da `segmentar()` (r − max(g, b) > 85, a 0,5):
 
 - **buracos no marcador:** quase nenhum. Até 5 px, em 66 dos 1035 quadros (pixels dentro do contorno externo do marcador que não estão na máscara). Um fechamento 3×3 basta;
-- **LED vermelho no painel amarelo do robô:** até 33 px no video1 e 15 px no video2, sempre a 201–287 px do marcador e andando junto com ele;
+- **Botão vermelho de parada de emergência, no suporte amarelo do robô:** até 33 px no video1 e 15 px no video2, sempre a 201–287 px do marcador e andando junto com ele;
 - **restos da cruz do piso:** até 5 px por quadro (`docs/segmentacao.md`);
 - **pontos isolados:** 1 a 2 px.
 
@@ -33,9 +33,9 @@ Saída de `python src/avaliar_morfologia.py` (todos os 1035 quadros dos dois ví
 | abertura 9×9 | 1035 | 0.11 / 0.35 / 1.27 | 0.14 / 0.45 / 1.80 | 0 | 0 | 25 | 2 | 1.59 |
 | **limpar()** | 1035 | **0.03 / 0.09 / 0.29** | **0.05 / 0.10 / 0.21** | **0** | **0** | **0** | **0** | 4.88 |
 
-- Para tirar o LED só com abertura, é preciso 7×7, e aí o centroide anda até 0,9 mm e o θI até 0,6°. O marcador tem ρ ≈ 1,9, então arredondar os cantos já gira a elipse.
+- Para tirar o botão só com abertura, é preciso 7×7, e aí o centroide anda até 0,9 mm e o θI até 0,6°. O marcador tem ρ ≈ 1,9, então arredondar os cantos já gira a elipse.
 - A `limpar()` usa abertura e fechamento pequenos (3×3 em cruz) só para pontos isolados, pontes finas e buracos, e tira o resto pela área. O efeito na pose fica no nível da abertura 3×3.
-- Área mínima de 500 px a 0,5: fica 15 vezes acima do LED e 4 vezes abaixo do menor marcador. Ela é definida em 3840 × 2160 (`AREA_MIN_COMPONENTE_ORIGINAL` = 2000) e escala com o quadrado da escala, que a `limpar()` tira da largura da máscara: numa máscara 4K o mínimo volta a ser 2000 px sem precisar passar a escala.
+- Área mínima de 500 px a 0,5: fica 15 vezes acima do botão de parada e 4 vezes abaixo do menor marcador. Ela é definida em 3840 × 2160 (`AREA_MIN_COMPONENTE_ORIGINAL` = 2000) e escala com o quadrado da escala, que a `limpar()` tira da largura da máscara: numa máscara 4K o mínimo volta a ser 2000 px sem precisar passar a escala.
 - Figura: `results/morfologia/limpezas.png` (desvio do centroide e do θI por limpeza).
 - O tempo da `limpar()` vem quase todo dos componentes conexos. Os pequenos são apagados só dentro da própria caixa. Os tempos são desta máquina e mudam com a carga dela (numa rodada anterior, 2,9 ms para a `limpar()` e 0,56 ms para a abertura 3×3); a proporção, ~5 vezes a abertura 3×3, se mantém.
 
@@ -51,7 +51,7 @@ Forma dos componentes da máscara sem limpeza, com pelo menos 10 px (`results/mo
 | outros | video2 | 26 | 10 / 15 | 1.02 / 1.99 | 0.92 / 1.00 | 0.63 / 0.94 | 201 / 205 |
 
 - Solidez = área ÷ área do fecho convexo; retangularidade = área ÷ área do menor retângulo girado. As duas contam pixels.
-- Os "outros" de 10 px ou mais são o LED: ficam todos a 200–290 px do marcador.
+- Os "outros" de 10 px ou mais são o botão de parada: ficam todos a 200–290 px do marcador.
 - Depois da `limpar()`, a lista tem um componente só em todos os quadros: o marcador.
 
 ## Pendências para a seleção do marcador
@@ -59,7 +59,7 @@ Forma dos componentes da máscara sem limpeza, com pelo menos 10 px (`results/mo
 Feitas na seleção do marcador (#13, `docs/selecao.md`):
 
 - **Limites de forma**, com folga em relação ao marcador medido acima (área de 2177 a 2496 px, ρ ≥ 1,82, solidez ≥ 0,93, retangularidade ≥ 0,88): feito. A cruz cai pelo ρ (limite 1,6, entre a cruz pela metade, ≈ 1,38, e o marcador) e pela área.
-- **LED:** feito. Ele cai pela área. A proximidade ao quadro anterior não o separaria, porque ele anda junto com o marcador, e na seleção ela só desempata.
+- **Botão de parada:** feito. Ele cai pela área. A proximidade ao quadro anterior não o separaria, porque ele anda junto com o marcador, e na seleção ela só desempata.
 - **Borda:** feito. Um componente que toca a borda do quadro é rejeitado (`toca_borda`), porque o marcador pode estar cortado e o centroide sai deslocado.
 - **Buracos:** feito. O marcador escolhido é preenchido pelo contorno externo (`drawContours` com espessura −1).
 - **Componentes conexos uma vez só:** feito, com a `limpar_e_listar()`, que o `main.py` usa (5,3 ms contra 7,9 ms).

@@ -54,11 +54,11 @@ METODO_SEGMENTACAO = "diferenca"
 # (ESCALA = 0,5), depois da segmentar():
 #   - o marcador quase não tem buracos (até 5 px, em 66 dos 1035 quadros):
 #     o fechamento 3×3 basta, e depois da limpar() não sobra nenhum;
-#   - o que sobra além do marcador é pequeno: o LED vermelho do robô (até 33
-#     px no video1 e 15 px no video2) e restos da cruz (até 5 px). O marcador
-#     tem no mínimo 2177 px;
-#   - a abertura que tiraria o LED (7×7) move o centroide até 0,9 mm e o θI
-#     até 0,6°. Por isso o LED sai pelo filtro de área, que não toca no
+#   - o que sobra além do marcador é pequeno: o botão vermelho de parada de
+#     emergência do robô (até 33 px no video1 e 15 px no video2) e restos da
+#     cruz (até 5 px). O marcador tem no mínimo 2177 px;
+#   - a abertura que tiraria o botão (7×7) move o centroide até 0,9 mm e o θI
+#     até 0,6°. Por isso o botão sai pelo filtro de área, que não toca no
 #     marcador: a limpar() inteira move o centroide no máximo 0,29 mm e o θI
 #     0,21°, e não sobra nada além do marcador em nenhum quadro.
 # Medição: src/avaliar_morfologia.py e docs/morfologia.md.
@@ -66,7 +66,7 @@ TAMANHO_ELEMENTO = 3
 # Área mínima de um componente em 3840×2160; numa máscara reduzida vale
 # AREA_MIN_COMPONENTE_ORIGINAL · escala² (500 px a 0,5), com a escala tirada
 # da largura da máscara. Fica 15 vezes acima
-# do LED e 4 vezes abaixo do menor marcador.
+# do botão de parada e 4 vezes abaixo do menor marcador.
 AREA_MIN_COMPONENTE_ORIGINAL = 2000
 
 # Seleção do marcador (selecionar_marcador): limites de forma para aceitar um

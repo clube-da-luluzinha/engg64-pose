@@ -24,7 +24,7 @@ Registro da Etapa 3 (seleção do marcador): como a `selecionar_marcador()` esco
 - Os limites são testados nessa ordem, e o primeiro que falha é o motivo da rejeição (`segmentacao.MOTIVOS_REJEICAO`: `sem_componente`, `borda`, `area`, `rho`, `solidez`, `retangularidade`). Num quadro inválido, o `estado` guarda o motivo do maior componente.
 - As áreas são definidas em 3840 × 2160 (6000 e 14000 px) e escalam com o quadrado da escala da máscara, como a área mínima da `limpar()`.
 - Os limites ficam com folga em relação ao marcador medido: uma mudança pequena de iluminação ou de tamanho não derruba o marcador.
-- **Desempate pela proximidade:** se mais de um componente passa, fica o mais perto do centroide do último marcador aceito; sem anterior, o maior. A proximidade só desempata, não rejeita: uma detecção errada não prende as seguintes, e o marcador é reencontrado depois de uma perda. Ela não separa o LED do robô, que anda junto com o marcador, mas o LED já cai pela área.
+- **Desempate pela proximidade:** se mais de um componente passa, fica o mais perto do centroide do último marcador aceito; sem anterior, o maior. A proximidade só desempata, não rejeita: uma detecção errada não prende as seguintes, e o marcador é reencontrado depois de uma perda. Ela não separa o botão de parada do robô, que anda junto com o marcador, mas o botão já cai pela área.
 - **Buracos:** o marcador escolhido é preenchido pelo contorno externo (`drawContours` com espessura −1), o que cobre buracos maiores que o fechamento 3×3 da `limpar()` não fecha. Nos dois vídeos não há nenhum depois da `limpar()`.
 - **Borda:** o marcador não toca a borda em nenhum dos 1035 quadros. A regra cobre um vídeo em que o robô saia parcialmente do quadro.
 
