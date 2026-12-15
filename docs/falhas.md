@@ -85,7 +85,7 @@ Saída de `python src/analisar_falhas.py` (207 quadros: 135 do video1 e 72 do vi
 | Vídeo | k | O que mostra |
 |---|---|---|
 | video1 | 0 | robô cortado na borda inferior, marcador inteiro |
-| video1 | 265 | o maior LED dos dois vídeos (33 px): está na máscara e não no selecionado |
+| video1 | 265 | o botão de parada no maior tamanho dos dois vídeos (33 px): está na máscara e não no selecionado |
 | video1 | 674 | marcador no ponto mais perto da cruz do piso; a cruz não entra na máscara |
 | video2 | 0 | início, robô perto da cruz |
 | video2 | 100 | reflexo da lâmpada sobre o marcador (o quadro em que o HSV perde metade dele) |

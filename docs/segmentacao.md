@@ -40,7 +40,7 @@ A referência vem da própria diferença com um limiar baixo, então favorece um
 | cruz | 41 / 46 / 68 / 81 / 91 | −1 | 141 |
 | fundo | −27 / −21 / −2 / 14 / 93 | 38 | 17 |
 
-A cruz começa em 40 por construção (a região é definida por r − max(g, b) > 40). O máximo do fundo (93) vem do LED vermelho do robô (video1, k = 250, componente de 28 px a 264 px do marcador): na amostra, todo pixel de fundo acima de 70 fica a 183–285 px do marcador, na região do robô.
+A cruz começa em 40 por construção (a região é definida por r − max(g, b) > 40). O máximo do fundo (93) vem do botão vermelho de parada do robô (video1, k = 250, componente de 28 px a 264 px do marcador): na amostra, todo pixel de fundo acima de 70 fica a 183–285 px do marcador, na região do robô.
 
 - Em r − max(g, b), o marcador e a cruz quase não se sobrepõem: o p5 do marcador (99) fica acima do máximo da cruz (91).
 - Em H, os dois ficam em torno de 0: o matiz não separa a cruz.
@@ -73,12 +73,12 @@ A amostra acima é de 1 quadro a cada 10. Com a `segmentar()` em todos os 1035 q
 
 | Vídeo | Quadros | Marcador é o maior componente | Área do marcador (px) | ρ mínimo | Pixels da cruz por quadro: máx | Espúrios ≥ 20 px |
 |---|---|---|---|---|---|---|
-| video1 | 675 | em todos | 2177 a 2496 | 1,82 | 5 | 62 quadros (LED do robô) |
+| video1 | 675 | em todos | 2177 a 2496 | 1,82 | 5 | 62 quadros (botão de parada) |
 | video2 | 360 | em todos | 2266 a 2410 | 1,91 | 0 | nenhum |
 
 ρ é a razão entre os eixos da elipse equivalente; os pixels da cruz são os da máscara na janela da cruz, longe do marcador. Nenhum quadro falhou: um quadro sem marcador de referência ou com a máscara vazia entraria no `conferencia.csv` como falha, com o motivo na coluna `falha`. O limiar 85 vale no vídeo inteiro, não só na amostra.
 
-O único espúrio de 20 px ou mais é o LED vermelho no painel amarelo do robô: aparece em 62 quadros do video1 (k = 195 a 494), com 20 a 33 px (~6 × 6 px), sempre a 221–286 px do marcador, andando junto com o robô. No video2 não há espúrio de 20 px ou mais.
+O único espúrio de 20 px ou mais é o botão vermelho de parada de emergência, no suporte amarelo do robô: aparece em 62 quadros do video1 (k = 195 a 494), com 20 a 33 px (~6 × 6 px), sempre a 221–286 px do marcador, andando junto com o robô. No video2 não há espúrio de 20 px ou mais.
 
 ## Comparação dos métodos
 
@@ -105,8 +105,8 @@ Exemplos em `results/segmentacao/exemplos/` (contorno verde: `diferenca`; azul: 
 
 ## Pendências para as próximas etapas
 
-- **`limpar()` (morfologia):** restos da cruz (até 5 px por quadro) e o LED do robô. O LED é uma mancha de ~6 × 6 px e pode sobreviver a uma abertura com elemento estruturante pequeno.
-- **`selecionar_marcador()`:** a proximidade ao quadro anterior não rejeita o LED, porque ele anda junto com o marcador; o que separa os dois é a área (≤ 33 px contra ≥ 2177 px) e a forma. Quando o robô passa em cima da cruz, os dois podem se tocar na máscara.
+- **`limpar()` (morfologia):** restos da cruz (até 5 px por quadro) e o botão de parada do robô. O botão é uma mancha de ~6 × 6 px e pode sobreviver a uma abertura com elemento estruturante pequeno.
+- **`selecionar_marcador()`:** a proximidade ao quadro anterior não rejeita o botão de parada, porque ele anda junto com o marcador; o que separa os dois é a área (≤ 33 px contra ≥ 2177 px) e a forma. Quando o robô passa em cima da cruz, os dois podem se tocar na máscara.
 - **Relatório:** usar `histogramas.png` e `limiar.png` como figuras da segmentação. Explicar por que o Otsu falha e por que o matiz não basta.
 
 ## Como reproduzir

@@ -76,12 +76,12 @@ NIVEIS_REFLEXO = {
 A_MANCHA = 0.8
 
 # Exemplos da figura do relatório: (vídeo, k, o que mostra, recorte inclui a cruz).
-# k = 265: maior LED dos dois vídeos (33 px); k = 674 (video1) e 307 (video2):
+# k = 265: botão de parada do robô no maior tamanho (33 px); k = 674 (video1) e 307 (video2):
 # marcador mais perto da cruz; video2, k = 100: o quadro com reflexo em que o
 # HSV perde metade do marcador (docs/segmentacao.md).
 EXEMPLOS = (
     ("video1", 0, "robô na borda", False),
-    ("video1", 265, "LED do robô", False),
+    ("video1", 265, "botão de parada", False),
     ("video1", 674, "perto da cruz", True),
     ("video2", 0, "início", False),
     ("video2", 100, "reflexo", False),
